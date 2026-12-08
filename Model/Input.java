@@ -114,3 +114,4 @@ public class Input {
         return "Kesalahan database (" + state + "): " + msg;
     }
 }
+
