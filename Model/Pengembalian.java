@@ -18,10 +18,12 @@ public class Pengembalian {
         this.idPeminjaman = idPeminjaman;
     }
 
-    // Menghitung denda
     public int hitungDenda() {
-        return keterlambatan * 1000;
+    if (keterlambatan > 3) {
+        return 1000;
     }
+    return 0;
+}
 
     // Getter
     public int getIdPengembalian() {
