@@ -1,6 +1,9 @@
+package Model;
+
 import java.util.Date;
 
 public class Peminjaman {
+    public static final String FMT = "| %-4s | %-12s | %-7s | %-12s | %-13s | %-12s |%n";
     private int id_peminjaman;
     private Date tanggal_pinjam;
     private Date tanggal_harus_kembali;
@@ -79,9 +82,8 @@ public class Peminjaman {
 
     @Override
     public String toString() {
-    return String.format("| %d | %d | %d | %s | %s | %s |",
-            id_peminjaman, id_mahasiswa, id_buku,
-            tanggal_pinjam, tanggal_harus_kembali, status);
-}
+        return String.format(FMT, id_peminjaman, id_mahasiswa, id_buku,
+                tanggal_pinjam, tanggal_harus_kembali, status);
+    }
 }
 

@@ -1,4 +1,7 @@
+package Model;
+
 public class JenisBuku {
+    public static final String FMT = "| %-4s | %-25s | %-40s |%n";
     private int idJenis;
     private String namaJenis;
     private String keterangan;
@@ -32,5 +35,10 @@ public class JenisBuku {
     public void setKeterangan(String keterangan) {
         this.keterangan = keterangan;
     }
-        
+
+    @Override
+    public String toString() {
+        return String.format(FMT, idJenis, namaJenis, keterangan);
+    }
+    
 }
