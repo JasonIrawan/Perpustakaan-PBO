@@ -2,7 +2,6 @@ import java.sql.*;
 import java.util.Scanner;
 
 public class App {
-    // GANTI dengan URL database Anda (salin baris "static String url = ..." dari App.java lama)
     static String url = "jdbc:postgresql://pgsql-dbas-jkt1-006.sumobase.my.id:6432/db6c78b45dc098e018?user=uIc5dgICS2yNG52Og.jkt1_006&password=d6f48a618753914c03af736a";
 
     static final int LAMA_PINJAM_HARI = 7;
@@ -29,9 +28,9 @@ public class App {
                 System.out.println("==================================");
                 System.out.println("      SISTEM INFORMASI PERPUSTAKAAN ");
                 System.out.println("==================================");
-                System.out.println("1. Data Buku");
-                System.out.println("2. Data Jenis Buku");
-                System.out.println("3. Data Mahasiswa");
+                System.out.println("1. Kelola Buku");
+                System.out.println("2. Kelola Jenis Buku");
+                System.out.println("3. Kelola Mahasiswa");
                 System.out.println("4. Peminjaman Buku");
                 System.out.println("5. Pengembalian Buku");
                 System.out.println("6. Riwayat Peminjaman");
@@ -45,13 +44,13 @@ public class App {
                 try {
                     switch (pilihan) {
                         case 1:
-                            tampilkanBuku(con);
+                            Kelola.menuBuku(con, input);
                             break;
                         case 2:
-                            tampilkanjenisBuku(con);
+                            Kelola.menuJenisBuku(con, input);
                             break;
                         case 3:
-                            tampilkanMahasiswa(con);
+                            Kelola.menuMahasiswa(con, input);
                             break;
                         case 4:
                             pinjamBuku(con, input);
@@ -77,7 +76,7 @@ public class App {
             } while (pilihan != 0);
 
         } catch (SQLException ex) {
-            System.err.println("Akses database gagal: " + ex.getSQLState() + " - " + ex.getMessage());
+        System.out.println("Gagal: " + Input.pesanError(ex));
         }
 
         input.close();
@@ -92,36 +91,56 @@ public class App {
         }
     }
 
+    // Memotong teks panjang supaya tabel tetap rapi
+    static String potong(String teks, int maks) {
+    if (teks == null) return "";
+    return teks.length() <= maks ? teks : teks.substring(0, maks - 3) + "...";
+    }
+
+// ... jalankan DELETE; kalau gagal, error 23503 otomatis jadi
+// "Data tidak bisa dihapus karena masih dipakai data lain ..."
+
     // =======================[ Tampil data ]=======================
     public static void tampilkanBuku(Connection con) throws SQLException {
-        System.out.println("=============== TABEL BUKU ===============");
-        System.out.println("| id_buku | judul_buku | pengarang | isbn | stok | id_jenis |");
-        try (PreparedStatement ps = con.prepareStatement("SELECT * FROM perpustakaan.buku ORDER BY id_buku");
-             ResultSet rs = ps.executeQuery()) {
-            while (rs.next()) {
-                Buku b = new Buku(
-                        rs.getInt("id_buku"),
-                        rs.getString("judul_buku"),
-                        rs.getString("pengarang"),
-                        rs.getString("isbn"),
-                        rs.getInt("stok"),
-                        rs.getInt("id_jenis"));
-                System.out.println(b);
+    // Satu format untuk header DAN isi baris
+    String fmt = "| %-4s | %-40s | %-25s | %-20s | %-5s | %-6s |%n";
+
+    System.out.println("========================= TABEL BUKU =========================");
+    System.out.printf(fmt, "ID", "Judul", "Pengarang", "ISBN", "Stok", "Jenis");
+    System.out.println("-".repeat(119));
+    try (PreparedStatement ps = con.prepareStatement("SELECT * FROM perpustakaan.buku ORDER BY id_buku");
+         ResultSet rs = ps.executeQuery()) {
+        while (rs.next()) {
+            Buku b = new Buku(
+                    rs.getInt("id_buku"),
+                    rs.getString("judul_buku"),
+                    rs.getString("pengarang"),
+                    rs.getString("isbn"),
+                    rs.getInt("stok"),
+                    rs.getInt("id_jenis"));
+            System.out.printf(fmt,
+                    b.getIdBuku(), potong(b.getJudulBuku(), 40), potong(b.getPengarang(), 25),
+                    b.getIsbn(), b.getStok(), b.getidJenis());
             }
         }
     }
 
     public static void tampilkanjenisBuku(Connection con) throws SQLException {
-        System.out.println("=============== TABEL JENIS BUKU ===============");
-        System.out.println("| id_jenis_buku | nama_jenis_buku | keterangan |");
-        try (PreparedStatement ps = con.prepareStatement("SELECT * FROM perpustakaan.jenis_buku ORDER BY id_jenis_buku");
-             ResultSet rs = ps.executeQuery()) {
-            while (rs.next()) {
-                JenisBuku j = new JenisBuku(
-                        rs.getInt("id_jenis_buku"),
-                        rs.getString("nama_jenis_buku"),
-                        rs.getString("keterangan"));
-                System.out.println(j);
+    // Satu format untuk header DAN isi baris
+    String fmt = "| %-4s | %-15s | %-60s |%n";
+
+    System.out.println("=============== TABEL JENIS BUKU ===============");
+    System.out.printf(fmt, "ID", "Nama Jenis", "Keterangan");
+    System.out.println("-".repeat(72));
+    try (PreparedStatement ps = con.prepareStatement("SELECT * FROM perpustakaan.jenis_buku ORDER BY id_jenis_buku");
+         ResultSet rs = ps.executeQuery()) {
+        while (rs.next()) {
+            JenisBuku j = new JenisBuku(
+                    rs.getInt("id_jenis_buku"),
+                    rs.getString("nama_jenis_buku"),
+                    rs.getString("keterangan"));
+            System.out.printf(fmt,
+                    j.getIdJenis(), j.getNamaJenis(), potong(j.getKeterangan(), 60));
             }
         }
     }
@@ -129,8 +148,12 @@ public class App {
     // Tabel mahasiswa tidak punya kolom kuota_pinjam, jadi sisa kuota dihitung
     // dari jumlah peminjaman yang masih berstatus 'Dipinjam'.
     public static void tampilkanMahasiswa(Connection con) throws SQLException {
+        // Satu format untuk header DAN isi baris
+        String fmt= "| %-15s | %-15s | %-35s | %-25s | %-10s |%n";
+
         System.out.println("=============== TABEL MAHASISWA ===============");
-        System.out.println("| id_mahasiswa | nim | nama_mahasiswa | jurusan | sisa_kuota |");
+        System.out.printf(fmt, "id_mahasiswa", "nim", "nama_mahasiswa", "jurusan", "sisa_kuota");
+        System.out.println("-".repeat(116));
         String sql = "SELECT m.id_mahasiswa, m.nim, m.nama_mahasiswa, m.jurusan, "
                 + "GREATEST(0, " + MAKS_PINJAM + " - COUNT(p.id_peminjaman)) AS kuota_pinjam "
                 + "FROM perpustakaan.mahasiswa m "
@@ -140,49 +163,55 @@ public class App {
                 + "ORDER BY m.id_mahasiswa";
         try (PreparedStatement ps = con.prepareStatement(sql); ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
-                Mahasiswa m = new Mahasiswa(
+                System.out.printf(fmt,
                         rs.getInt("id_mahasiswa"),
                         rs.getString("nim"),
-                        rs.getString("nama_mahasiswa"),
-                        rs.getString("jurusan"),
+                        potong(rs.getString("nama_mahasiswa"), 35),
+                        potong(rs.getString("jurusan"), 25),
                         rs.getInt("kuota_pinjam"));
-                System.out.println(m);
             }
         }
     }
 
     public static void tampilkanRiwayat(Connection con) throws SQLException {
-        System.out.println("=============== RIWAYAT PEMINJAMAN ===============");
-        System.out.println("| id | mahasiswa | buku | tgl pinjam | batas kembali | status | terlambat | denda |");
-        String sql = "SELECT p.id_peminjaman, m.nama_mahasiswa, b.judul_buku, p.tanggal_peminjaman, "
-                + "p.tanggal_pengembalian, p.status_peminjaman, "
-                + "COALESCE(g.keterlambatan, 0) AS terlambat, COALESCE(g.denda, 0) AS denda "
-                + "FROM perpustakaan.peminjaman p "
-                + "JOIN perpustakaan.mahasiswa m ON m.id_mahasiswa = p.id_mahasiswa "
-                + "JOIN perpustakaan.buku b ON b.id_buku = p.id_buku "
-                + "LEFT JOIN perpustakaan.pengembalian g ON g.id_peminjaman = p.id_peminjaman "
-                + "ORDER BY p.id_peminjaman";
-        try (PreparedStatement ps = con.prepareStatement(sql); ResultSet rs = ps.executeQuery()) {
-            while (rs.next()) {
-                System.out.printf("| %d | %s | %s | %s | %s | %s | %d hari | Rp%,.0f |%n",
-                        rs.getInt("id_peminjaman"),
-                        rs.getString("nama_mahasiswa"),
-                        rs.getString("judul_buku"),
-                        rs.getDate("tanggal_peminjaman"),
-                        rs.getDate("tanggal_pengembalian"),
-                        rs.getString("status_peminjaman"),
-                        rs.getInt("terlambat"),
-                        rs.getDouble("denda"));
+    // Satu format untuk header DAN isi baris
+    String fmt = "| %-4s | %-35s | %-40s | %-12s | %-13s | %-13s | %-9s | %-10s |%n";
+
+    System.out.println("=============== RIWAYAT PEMINJAMAN ===============");
+    String header = String.format(fmt, "id", "mahasiswa", "buku", "tgl pinjam",
+            "batas kembali", "status", "terlambat", "denda");
+    System.out.print(header);
+    System.out.println("-".repeat(header.stripTrailing().length()));   // garis otomatis
+
+    String sql = "SELECT p.id_peminjaman, m.nama_mahasiswa, b.judul_buku, p.tanggal_peminjaman, "
+            + "p.tanggal_pengembalian, p.status_peminjaman, "
+            + "COALESCE(g.keterlambatan, 0) AS terlambat, COALESCE(g.denda, 0) AS denda "
+            + "FROM perpustakaan.peminjaman p "
+            + "JOIN perpustakaan.mahasiswa m ON m.id_mahasiswa = p.id_mahasiswa "
+            + "JOIN perpustakaan.buku b ON b.id_buku = p.id_buku "
+            + "LEFT JOIN perpustakaan.pengembalian g ON g.id_peminjaman = p.id_peminjaman "
+            + "ORDER BY p.id_peminjaman";
+    try (PreparedStatement ps = con.prepareStatement(sql); ResultSet rs = ps.executeQuery()) {
+        while (rs.next()) {
+            System.out.printf(fmt,
+                    rs.getInt("id_peminjaman"),
+                    potong(rs.getString("nama_mahasiswa"), 35),
+                    potong(rs.getString("judul_buku"), 40),
+                    rs.getDate("tanggal_peminjaman"),
+                    rs.getDate("tanggal_pengembalian"),
+                    rs.getString("status_peminjaman"),
+                    rs.getInt("terlambat") + " hari",
+                    String.format("Rp%,.0f", rs.getDouble("denda")));
             }
         }
     }
 
     // =======================[ Peminjaman ]=======================
     public static void pinjamBuku(Connection con, Scanner input) throws SQLException {
-        System.out.print("NIM mahasiswa : ");
-        String nim = input.nextLine().trim();
-        System.out.print("ID buku       : ");
-        int idBuku = bacaAngka(input);
+    String nim = Input.teksWajib(input, "NIM mahasiswa (ketik 'batal' untuk keluar): ");
+    if (nim == null) { System.out.println("Dibatalkan."); return; }
+    Integer idBuku = Input.angka(input, "ID buku : ", 1, Integer.MAX_VALUE);
+    if (idBuku == null) { System.out.println("Dibatalkan."); return; }
 
         con.setAutoCommit(false);
         try {
@@ -266,8 +295,8 @@ public class App {
 
     // =======================[ Pengembalian ]=======================
     public static void kembalikanBuku(Connection con, Scanner input) throws SQLException {
-        System.out.print("ID peminjaman : ");
-        int idPeminjaman = bacaAngka(input);
+    Integer idPeminjaman = Input.angka(input, "ID peminjaman (ketik 'batal' untuk keluar): ", 1, Integer.MAX_VALUE);
+    if (idPeminjaman == null) { System.out.println("Dibatalkan."); return; }
 
         con.setAutoCommit(false);
         try {
@@ -321,6 +350,37 @@ public class App {
         } finally {
             con.setAutoCommit(true);
         }
+    }
+
+    public static void hapusBuku(Connection con, Scanner input) throws SQLException {
+    Integer id = Input.angka(input, "ID buku yang dihapus (ketik 'batal' untuk keluar): ", 1, Integer.MAX_VALUE);
+    if (id == null) { System.out.println("Dibatalkan."); return; }
+
+    // Cek dulu bukunya ada, supaya judulnya bisa ditampilkan di pertanyaan konfirmasi
+    String judul;
+    try (PreparedStatement ps = con.prepareStatement(
+            "SELECT judul_buku FROM perpustakaan.buku WHERE id_buku = ?")) {
+        ps.setInt(1, id);
+        try (ResultSet rs = ps.executeQuery()) {
+            if (!rs.next()) {
+                System.out.println("Buku dengan ID " + id + " tidak ditemukan.");
+                return;
+            }
+            judul = rs.getString("judul_buku");
+        }
+    }
+
+    if (!Input.konfirmasi(input, "Yakin hapus buku \"" + judul + "\"?")) {
+        System.out.println("Dibatalkan.");
+        return;
+    }
+
+    try (PreparedStatement ps = con.prepareStatement(
+            "DELETE FROM perpustakaan.buku WHERE id_buku = ?")) {
+        ps.setInt(1, id);
+        ps.executeUpdate();
+        System.out.println("Buku berhasil dihapus.");
+    }
     }
 
     // Menjalankan UPDATE dengan satu parameter id
