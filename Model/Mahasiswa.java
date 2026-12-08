@@ -1,3 +1,5 @@
+package Model;
+
 public class Mahasiswa {
     public static final String FMT = "| %-4s | %-30s | %-15s | %-25s | %-5s |%n";
     private int id_mahasiswa;
