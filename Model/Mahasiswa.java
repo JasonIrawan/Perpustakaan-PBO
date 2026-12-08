@@ -1,4 +1,5 @@
 public class Mahasiswa {
+    public static final String FMT = "| %-4s | %-30s | %-15s | %-25s | %-5s |%n";
     private int id_mahasiswa;
     private String nama_mahasiswa;
     private String nim;
@@ -47,4 +48,10 @@ public class Mahasiswa {
     public void setKuotaPinjam(int kuota_pinjam) {
         this.kuota_pinjam = kuota_pinjam;
     }
+
+    @Override
+    public String toString() {
+        return String.format(FMT, id_mahasiswa, nama_mahasiswa, nim, jurusan, kuota_pinjam);
+    }
+    
 }
